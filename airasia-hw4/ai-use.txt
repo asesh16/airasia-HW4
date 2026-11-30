@@ -1,0 +1,76 @@
+=====================================================================
+HW4 - Security & Authorization (Secure Access and Rewards Redemption)
+=====================================================================
+
+1. AI tool used
+Claude Code (Anthropic, Claude Opus 5.5) in the VS Code extension.
+
+2. Prompt used for HW4
+- "Help me verify that requirements are met for HW4.  Here are the
+  assignment requirements"
+  I attached these files the HW4 assignment PDF
+  
+
+3. How AI supported my work
+- Database: walked me through adding the USER and REDEMPTION tables to schema.sql, using the
+  exact column names from the requirements document, with foreign keys to
+  ACCOUNT and GIFTCARD. It generated the bcrypt hashes for bsmith/mysecret
+  and pjones/acrobat with password_hash() and added them to seed.sql.
+- Shared security code:
+  - includes/auth.php: secure session start, login_session() with
+    session_regenerate_id(true), require_login() with a 20-minute idle
+    timeout, logout, and CSRF tokens
+  - includes/authorization.php: role and permission checks, and a 403 page
+- New pages: login.php, authenticate.php, logout.php, cust-add.php,
+  customer-profile.php, redeem.php, and process-redemption.php.
+- Transaction: includes/redemption.php holds the PDO transaction for the
+  REDEMPTION insert and the point deduction.
+- HW3 pages: updated so they require login and the right role, include CSRF
+  tokens, and show only the links allowed for the role.
+- Tests and docs: added customer-validation and password-hash tests to the
+  harness, ran the end-to-end tests, and drafted the README traceability
+  table and test-report.md entries.
+
+4. One AI suggestion tested, revised, or rejected
+- Revised: the AI's first version of logout.php checked the CSRF token on
+  POST, but it also logged the user out on any plain GET request. Because
+  of that, the CSRF check did nothing: another site could log a user out
+  with a link. The lecture says logout changes session state, so it should
+  be a POST with a CSRF token. I revised it so GET only shows a "Log Out"
+  confirmation button, and only a POST with a valid token ends the session.
+  This was retested in T17.
+- Decision I made on a conflict: the requirements document lists both
+  Admin and Customer for "Redeem gift cards". The HW4 assignment and
+  rubric call redemption and the profile "Customer-only". I followed the
+  HW4 rubric. This is documented in README.md and
+  includes/authorization.php, and it is a one-line change in the
+  PERMISSIONS list if it should change.
+
+5. How I verified authentication, authorization, and redemption
+- Authentication:
+  - Logged in as bsmith/mysecret and pjones/acrobat and was forwarded to
+    card-list.php.
+  - Confirmed the session id changed at login.
+  - A wrong password and an unknown username both showed the same
+    "Invalid username or password" message (T09-T11).
+  - Checked in sqlite3 that USER.password holds 60-character $2y$ hashes
+    and never the plain text (T14).
+- Session protection: with no session, every page redirected to
+  login.php. After logout, protected pages redirected to login.php again
+  (T12, T17).
+- Authorization:
+  - As pjones, typed the Admin-only URLs and sent hand-made POSTs to
+    card-add, card-delete, and cust-add. Each returned 403, and the row
+    counts did not change (T13).
+  - Changing userId or redeem_id in the URL never showed another
+    customer's data (T18).
+- Redemption:
+  - pjones redeemed IKEA (9,500 points): one REDEMPTION row was added and
+    points went from 12,500 to 3,000 (T15).
+  - Booking.com (9,800 points) then showed "Redemption Unsuccessful", and
+    the points and REDEMPTION count did not change (T16).
+  - A forced failure during the point deduction rolled back the
+    REDEMPTION insert, so nothing changed (T20).
+- The validation harness shows 46 of 46 tests passing.
+- After testing, I rebuilt rewards.db from schema.sql and seed.sql so the
+  submitted database contains only seed data.
